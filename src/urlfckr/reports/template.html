@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>urlfckr report</title>
+<style>
+:root { --bg: #101216; --panel: #181b21; --line: #2b303a; --text: #e4e6eb; --muted: #8b93a1; --blue: #6ea8fe; --green: #5fd38a; --yellow: #e8c15a; --red: #ff6b6b; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 ui-monospace, Menlo, Consolas, monospace; }
+header { position: sticky; top: 0; background: var(--panel); border-bottom: 1px solid var(--line); padding: 12px 16px; }
+h1 { margin: 0 0 8px; font-size: 16px; overflow-wrap: anywhere; }
+.controls, nav { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+nav { margin-top: 8px; }
+input, select, button { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; font: inherit; }
+input { flex: 1; min-width: 220px; }
+select { max-width: 280px; }
+button { cursor: pointer; }
+button[aria-selected="true"] { border-color: var(--blue); color: var(--blue); }
+main { padding: 16px; }
+a { color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+a:hover { color: var(--blue); text-decoration: underline; }
+details > .children { margin-left: 8px; padding-left: 14px; border-left: 1px solid var(--line); }
+summary { cursor: pointer; color: var(--blue); }
+.leaf { padding-left: 14px; }
+.row { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.badge { display: inline-block; margin-right: 8px; min-width: 3ch; color: var(--muted); }
+.ok { color: var(--green); }
+.redirect { color: var(--blue); }
+.client { color: var(--yellow); }
+.server { color: var(--red); }
+.meta { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.tag { margin-left: 8px; color: var(--yellow); font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+<h1 id="title"></h1>
+<div class="controls">
+<input id="search" type="search" placeholder="Buscar en URL, título u origen">
+<select id="host"></select>
+<select id="status"></select>
+<select id="extension"></select>
+<select id="category"></select>
+</div>
+<nav id="tabs"></nav>
+<div class="meta" id="count"></div>
+</header>
+<main id="view"></main>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+"use strict";
+const report = JSON.parse(document.getElementById("data").textContent);
+const PAGE_SIZE = 500;
+const tabs = { tree: "Árbol", list: "URLs", documents: "Documentos", parameters: "Parámetros", subdomains: "Subdominios", secrets: "Secretos" };
+const byId = (id) => document.getElementById(id);
+const view = byId("view");
+let current = "tree";
+
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function link(url, text) {
+  const anchor = element("a", text);
+  anchor.href = url;
+  anchor.target = "_blank";
+  anchor.rel = "noopener noreferrer";
+  return anchor;
+}
+
+function badge(status) {
+  const styles = { 2: "ok", 3: "redirect", 4: "client", 5: "server" };
+  return element("span", status, "badge " + (/^\d+$/.test(status) ? styles[status[0]] || "" : ""));
+}
+
+function fillSelect(id, label, values) {
+  const select = byId(id);
+  select.append(new Option(label, ""));
+  [...new Set(values)].filter(Boolean).sort().forEach((value) => select.append(new Option(value, value)));
+}
+
+function filtered() {
+  const text = byId("search").value.trim().toLowerCase();
+  const host = byId("host").value;
+  const status = byId("status").value;
+  const extension = byId("extension").value;
+  const category = byId("category").value;
+  return report.entries.filter((item) =>
+    (current === "documents" ? item.document : !item.external) &&
+    (!host || item.host === host) &&
+    (!status || item.status === status) &&
+    (!extension || item.extension === extension) &&
+    (!category || item.categories.includes(category)) &&
+    (!text || [item.url, item.title, item.source].some((value) => value.toLowerCase().includes(text))));
+}
+
+function row(item) {
+  const node = element("div", undefined, "row");
+  node.append(badge(item.status), link(item.url, item.url));
+  item.categories.forEach((name) => node.append(element("span", name, "tag")));
+  const details = [item.type, item.size ? item.size + " bytes" : "", item.title, item.origin, "desde " + item.source];
+  node.append(element("div", details.filter(Boolean).join(" | "), "meta"));
+  return node;
+}
+
+function paginate(container, items, render) {
+  let shown = 0;
+  const button = element("button", "Mostrar más");
+  const next = () => {
+    items.slice(shown, shown + PAGE_SIZE).forEach((item) => container.insertBefore(render(item), button));
+    shown += PAGE_SIZE;
+    button.hidden = shown >= items.length;
+  };
+  button.addEventListener("click", next);
+  container.append(button);
+  next();
+}
+
+function newNode(name) {
+  return { name, children: new Map(), items: [], total: 0 };
+}
+
+function buildTree(items) {
+  const root = newNode("");
+  items.forEach((item) => {
+    let node = root;
+    [item.host, ...item.path.split("/").filter(Boolean)].forEach((segment) => {
+      if (!node.children.has(segment)) node.children.set(segment, newNode(segment));
+      node = node.children.get(segment);
+      node.total += 1;
+    });
+    node.items.push(item);
+  });
+  return root;
+}
+
+function leaf(node) {
+  const line = element("div", undefined, "leaf");
+  node.items.forEach((item) => {
+    const entry = element("div");
+    entry.append(badge(item.status), link(item.url, node.name + (item.query ? "?" + item.query : "")));
+    item.categories.forEach((name) => entry.append(element("span", name, "tag")));
+    line.append(entry);
+  });
+  return line;
+}
+
+function branch(node, expand) {
+  if (!node.children.size) return leaf(node);
+  const details = element("details");
+  details.append(element("summary", node.name + "/ (" + node.total + ")"));
+  const children = element("div", undefined, "children");
+  details.append(children);
+  let rendered = false;
+  const render = () => {
+    if (rendered) return;
+    rendered = true;
+    if (node.items.length) children.append(leaf({ name: ".", items: node.items }));
+    const sorted = [...node.children.values()].sort((a, b) =>
+      (b.children.size > 0) - (a.children.size > 0) || a.name.localeCompare(b.name));
+    paginate(children, sorted, (child) => branch(child, expand));
+  };
+  details.addEventListener("toggle", () => { if (details.open) render(); });
+  if (expand) {
+    render();
+    details.open = true;
+  }
+  return details;
+}
+
+function renderParameters(items) {
+  const parameters = new Map();
+  items.forEach((item) => {
+    new Set(item.query.split("&").filter(Boolean).map((pair) => pair.split("=")[0])).forEach((name) => {
+      if (!parameters.has(name)) parameters.set(name, []);
+      parameters.get(name).push(item);
+    });
+  });
+  const sorted = [...parameters].sort((a, b) => a[0].localeCompare(b[0]));
+  paginate(view, sorted, ([name, matches]) => {
+    const details = element("details");
+    details.append(element("summary", name + " (" + matches.length + ")"));
+    const children = element("div", undefined, "children");
+    details.append(children);
+    details.addEventListener("toggle", () => {
+      if (details.open && !children.childElementCount) paginate(children, matches, row);
+    });
+    return details;
+  });
+}
+
+function render() {
+  const items = filtered();
+  view.replaceChildren();
+  byId("count").textContent = items.length + " resultados";
+  if (current === "tree") {
+    const hosts = [...buildTree(items).children.values()];
+    hosts.forEach((node) => view.append(branch(node, items.length <= 200 || hosts.length === 1 && items.length <= 1000)));
+  } else if (current === "parameters") {
+    renderParameters(items);
+  } else if (current === "subdomains") {
+    const names = Object.entries(report.subdomains).sort();
+    byId("count").textContent = names.length + " subdominios (sin filtros)";
+    paginate(view, names, ([name, data]) => {
+      const node = element("div", undefined, "row");
+      node.append(element("span", name));
+      const details = [data.addresses.join(", "), data.observed ? "" : "inferido", data.in_scope === false ? "fuera de alcance" : "", "desde " + data.source];
+      node.append(element("div", details.filter(Boolean).join(" | "), "meta"));
+      return node;
+    });
+  } else if (current === "secrets") {
+    const text = byId("search").value.trim().toLowerCase();
+    const matches = report.secrets.filter((item) =>
+      [item.rule, item.confidence, item.value, ...item.locations].some((value) => value.toLowerCase().includes(text)));
+    byId("count").textContent = matches.length + " hallazgos (solo aplica la búsqueda)";
+    paginate(view, matches, (item) => {
+      const node = element("div", undefined, "row");
+      const style = { high: "server", medium: "client", low: "" }[item.confidence];
+      node.append(element("span", item.confidence, "badge " + style), element("span", item.rule + ": " + item.value));
+      item.locations.forEach((location) => node.append(element("div", location, "meta")));
+      return node;
+    });
+  } else {
+    paginate(view, items, row);
+  }
+}
+
+byId("title").textContent = "urlfckr: " + report.target;
+fillSelect("host", "Todos los hosts", report.entries.filter((item) => !item.external).map((item) => item.host));
+fillSelect("status", "Todos los estados", report.entries.map((item) => item.status));
+fillSelect("extension", "Todas las extensiones", report.entries.map((item) => item.extension));
+fillSelect("category", "Todas las categorías", report.entries.flatMap((item) => item.categories));
+Object.entries(tabs).forEach(([key, label]) => {
+  const button = element("button", label);
+  button.setAttribute("aria-selected", key === current);
+  button.addEventListener("click", () => {
+    current = key;
+    [...byId("tabs").children].forEach((other) => other.setAttribute("aria-selected", other === button));
+    render();
+  });
+  byId("tabs").append(button);
+});
+let timer;
+byId("search").addEventListener("input", () => {
+  clearTimeout(timer);
+  timer = setTimeout(render, 200);
+});
+["host", "status", "extension", "category"].forEach((id) => byId(id).addEventListener("change", render));
+render();
+</script>
+</body>
+</html>
