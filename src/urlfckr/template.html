@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src '__SCRIPT_HASH__'; __SOURCES__">
+<title>urlfckr report</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f1117'/%3E%3Ctext x='32' y='40' font-family='monospace' font-weight='700' font-size='24' text-anchor='middle'%3E%3Ctspan fill='%235ed39a'%3EU%3C/tspan%3E%3Ctspan fill='%23ff6f7d'%3EF%3C/tspan%3E%3Ctspan fill='%239d8cff'%3E!%3C/tspan%3E%3C/text%3E%3C/svg%3E">
+<style>
+:root { --size: 15px; --bg: #0f1117; --panel: #171a23; --raised: #1f2330; --line: #2a2f3f; --text: #e6e8ef; --muted: #8e95a9; --accent: #9d8cff; --green: #5ed39a; --yellow: #f0c25c; --red: #ff6f7d; --blue: #6ea8fe; --orange: #ff9e64; }
+* { box-sizing: border-box; }
+* { scrollbar-width: thin; scrollbar-color: var(--line) var(--panel); }
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-track { background: var(--panel); }
+*::-webkit-scrollbar-thumb { background: var(--line); border-radius: 6px; border: 2px solid var(--panel); }
+*::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body { display: flex; flex-direction: column; background: var(--bg); color: var(--text); font: 14px/1.5 system-ui, "Segoe UI", sans-serif; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.brand { font-size: 18px; font-weight: 700; letter-spacing: .5px; }
+.brand b:first-child { color: var(--green); }
+.brand b:last-child { color: var(--red); }
+#title { color: var(--muted); overflow-wrap: anywhere; flex: 1; min-width: 160px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { padding: 2px 10px; border-radius: 999px; background: var(--raised); font-size: 12px; }
+button { background: var(--raised); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 4px 12px; font: inherit; cursor: pointer; }
+button:hover, button[aria-selected="true"] { border-color: var(--accent); color: var(--accent); }
+button:disabled { opacity: .4; cursor: default; }
+main { flex: 1; min-height: 0; display: flex; padding: 12px; }
+.panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+#left { flex: 0 0 40%; }
+#right { flex: 1; }
+#splitter { flex: 0 0 12px; cursor: col-resize; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+.bar h2 { margin: 0; flex: 1; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+.group { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.group button { border: 0; border-radius: 0; }
+.group button[aria-selected="true"] { background: #322d55; color: var(--text); }
+#tree, #viewer, #found { overflow: auto; font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: var(--size); }
+#tree { flex: 1; padding: 0 8px 8px; outline: none; }
+#tree > :first-child { margin-top: 0; }
+.row { display: flex; align-items: center; gap: .6em; height: 2em; padding: 0 .5em; border-radius: 6px; cursor: pointer; white-space: nowrap; scroll-margin-top: calc(var(--level, 0) * 2em); }
+.row:hover { background: var(--raised); }
+.folder > .row { position: sticky; top: calc(var(--level) * 2em); z-index: calc(100 - var(--level)); background: var(--panel); }
+.folder > .row:hover { background: var(--raised); }
+.row.selected, .folder > .row.selected { background: #322d55; }
+.row.listing, .folder > .row.listing { box-shadow: inset 3px 0 var(--orange); }
+.row.listing .name { color: var(--orange); font-weight: 700; }
+.badge { font-size: .75em; font-weight: 700; padding: 0 .5em; border-radius: 4px; background: var(--orange); color: var(--bg); }
+.arrow { width: 1em; color: var(--accent); }
+.kids { margin-left: .9em; padding-left: .7em; border-left: 1px solid var(--line); }
+.folder > .row .name { color: var(--blue); }
+.count { color: var(--muted); font-size: .85em; }
+.pill { font-size: .8em; min-width: 3.2em; text-align: center; padding: 0 .4em; border-radius: 4px; background: var(--raised); color: var(--muted); }
+.action { padding: 0 .6em; font-size: .85em; line-height: 1.5; }
+.s2 { color: var(--green); }
+.s3 { color: var(--blue); }
+.s4 { color: var(--yellow); }
+.s5, .serror { color: var(--red); }
+.address { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); color: var(--muted); overflow-wrap: anywhere; }
+#address { flex: 1; min-width: 0; }
+#viewer { flex: 1; min-height: 0; }
+#media { padding: 12px; border-bottom: 1px solid var(--line); }
+#found { flex: none; max-height: 8em; padding: 6px 12px; border-bottom: 1px solid var(--line); }
+.source { display: block; width: 100%; text-align: left; margin: 2px 0; padding: 2px 8px; overflow-wrap: anywhere; }
+.source b { color: var(--yellow); font-weight: 600; }
+mark { background: var(--yellow); color: var(--bg); border-radius: 3px; }
+mark * { color: inherit; }
+a { color: var(--blue); }
+#analysis { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+progress { flex: 1; min-width: 80px; accent-color: var(--accent); }
+#findings { padding: 0 12px 12px; }
+.finding-toolbar { display: flex; flex-wrap: wrap; gap: 8px; position: sticky; top: 0; background: var(--panel); padding: 10px 0; z-index: 1; }
+#findings td { width: 50%; }
+.finding-section { border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+.finding-section:last-child { border-bottom: 0; }
+#findings h3 { display: flex; align-items: center; gap: 8px; margin: 16px 0 6px; font-size: 1em; }
+.section-toggle { flex: 1; display: flex; align-items: center; gap: 8px; background: none; border: 0; color: var(--accent); font: inherit; text-align: left; cursor: pointer; padding: 0; }
+.section-toggle .arrow { width: auto; }
+#findings .file { padding: 0; border: 0; background: none; color: var(--blue); text-align: left; overflow-wrap: anywhere; font: inherit; }
+.finding-row { display: flex; align-items: center; gap: 10px; padding: 3px 4px; border-radius: 6px; }
+.finding-row:hover { background: var(--raised); }
+.finding-row input { accent-color: var(--accent); }
+.finding-row .count { margin-left: auto; }
+#media .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+#preview { display: block; max-width: 100%; max-height: 40vh; margin-top: 12px; border: 1px solid var(--line); border-radius: 8px; background: repeating-conic-gradient(#232735 0 25%, #1a1d27 0 50%) 0 0 / 16px 16px; }
+table { border-collapse: collapse; margin-top: 12px; width: 100%; }
+th, td { border: 1px solid var(--line); padding: 4px 10px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+th { color: var(--accent); font-weight: 600; white-space: nowrap; width: 1%; }
+#content { padding: 8px 0; line-height: 1.6; }
+.line { position: relative; min-height: 1.6em; padding: 0 12px 0 6em; white-space: pre-wrap; overflow-wrap: anywhere; content-visibility: auto; contain-intrinsic-size: auto 1.6em; }
+.line:hover { background: var(--raised); }
+.line::before { content: attr(data-number); position: absolute; left: 0; top: 0; width: 5em; text-align: right; padding-right: .7em; color: #5b6278; border-right: 1px solid var(--line); height: 100%; user-select: none; }
+.header-name { color: var(--accent); font-weight: 600; }
+.status-line { font-weight: 700; }
+.tag { color: var(--blue); }
+.attribute { color: var(--yellow); }
+.value { color: var(--green); }
+.comment, .note { color: var(--muted); }
+footer { padding: 4px 16px 8px; color: var(--muted); font-size: 12px; }
+kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; background: var(--raised); }
+@media (max-width: 800px) { main { flex-direction: column; gap: 12px; } #left { flex: 0 0 45%; } #splitter { display: none; } }
+</style>
+</head>
+<body>
+<header>
+<span class="brand"><b>URL</b><b>FCKR</b></span>
+<span id="title"></span>
+<span class="chips" id="chips"></span>
+<span><button id="smaller" title="Smaller text (-)">A−</button> <button id="reset" title="Default size (0)">A</button> <button id="bigger" title="Larger text (+)">A+</button></span>
+</header>
+<main>
+<section class="panel" id="left">
+<div class="bar"><h2>Site map</h2>
+<span class="group" id="filters"></span>
+<button id="expand">Expand all</button>
+<button id="collapse">Collapse all</button></div>
+<div id="analysis" hidden><button id="analyze">Analyze</button><button id="pause">Pause</button><button id="stop">Stop</button><button id="report-findings">Findings</button><progress id="progress" value="0" max="1"></progress><span class="note" id="progress-text"></span></div>
+<div id="tree" role="tree" tabindex="0"></div>
+</section>
+<div id="splitter" aria-hidden="true"></div>
+<section class="panel" id="right">
+<div class="bar"><h2 id="panel-title">Response</h2>
+<span class="group tools"><button data-mode="pretty" aria-selected="true">Pretty</button><button data-mode="raw" aria-selected="false">Raw</button></span>
+<span class="group tools"><button data-view="all" aria-selected="true">All</button><button data-view="head" aria-selected="false">Headers</button><button data-view="body" aria-selected="false">Body</button></span>
+<button id="open" disabled>Open site ↗</button></div>
+<div class="address"><span id="address">Select a URL in the site map.</span><span id="meta"></span></div>
+<div id="found" hidden></div>
+<div id="viewer">
+<div id="findings" hidden></div>
+<div id="media" hidden>
+<div class="actions"><button id="extract">Extract metadata</button><button id="download">Download</button><button id="remove">Delete download</button><span class="note" id="message"></span></div>
+<img id="preview" alt="Preview" hidden>
+<table id="metadata" hidden></table>
+</div>
+<div id="content"></div>
+</div>
+</section>
+</main>
+<footer><kbd>↑</kbd> <kbd>↓</kbd> move · <kbd>→</kbd> expand · <kbd>←</kbd> collapse · <kbd>Enter</kbd> open site · <kbd>+</kbd> <kbd>-</kbd> <kbd>0</kbd> text size</footer>
+<script type="application/json" id="data">__DATA__</script>
+<script>__SCRIPT__</script>
+</body>
+</html>
